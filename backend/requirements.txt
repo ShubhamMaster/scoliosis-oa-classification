@@ -1,0 +1,29 @@
+# ---------------------------------------------------------------------------
+# Backend dependencies
+# Install CPU-only torch first (much smaller) if you have no CUDA GPU:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements.txt
+# ---------------------------------------------------------------------------
+
+# --- Web layer -------------------------------------------------------------
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+pydantic==2.10.4
+pydantic-settings==2.7.0
+
+# --- Persistence -----------------------------------------------------------
+SQLAlchemy==2.0.36
+
+# --- Imaging / numerics ----------------------------------------------------
+numpy==2.2.1
+opencv-python-headless==4.10.0.84
+Pillow==11.0.0
+
+# --- Deep learning ---------------------------------------------------------
+torch==2.5.1
+torchvision==0.20.1
+
+# --- Training / evaluation extras (not needed to serve) --------------------
+scikit-learn==1.6.0
+tqdm==4.67.1

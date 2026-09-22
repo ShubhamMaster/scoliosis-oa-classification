@@ -1,0 +1,41 @@
+# ---- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- Backend runtime artefacts -------------------------------------------
+backend/storage/
+backend/weights/*.pt
+backend/weights/*.pth
+backend/weights/*_history.json
+backend/.env
+backend/data/
+
+# Keep the weights directory in the tree so the API has somewhere to look.
+!backend/weights/.gitkeep
+
+# ---- Node / frontend ------------------------------------------------------
+node_modules/
+dist/
+.vite/
+*.local
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# The theme CSS is generated from tokens.js on every dev start and build.
+frontend/src/theme/theme.generated.css
+
+# ---- Editors / OS ---------------------------------------------------------
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

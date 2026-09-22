@@ -1,0 +1,261 @@
+/*
+ * Motion system.
+ *
+ * Rules this file follows:
+ *   1. Every duration and easing comes from the theme tokens.
+ *   2. Only `transform` and `opacity` are animated — both are compositor-only
+ *      properties, so animation never triggers layout or paint.
+ *   3. Everything is disabled under `prefers-reduced-motion`, at the bottom.
+ *   4. Animation is feedback, never decoration that delays interaction.
+ */
+
+/* -------------------------------------------------------------------------- */
+/*  Keyframes                                                                  */
+/* -------------------------------------------------------------------------- */
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale3d(0.94, 0.94, 1);
+  }
+  to {
+    opacity: 1;
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale3d(0.6, 0.6, 1);
+  }
+  60% {
+    opacity: 1;
+    transform: scale3d(1.04, 1.04, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/** Indeterminate progress sweep for the analysis bar. */
+@keyframes sweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(400%, 0, 0);
+  }
+}
+
+/** Shimmer used by skeleton placeholders while data loads. */
+@keyframes shimmer {
+  from {
+    background-position: -180% 0;
+  }
+  to {
+    background-position: 180% 0;
+  }
+}
+
+/** Expanding ring behind the live "analysing" indicator. */
+@keyframes ripple {
+  0% {
+    opacity: 0.5;
+    transform: scale3d(0.8, 0.8, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale3d(2.2, 2.2, 1);
+  }
+}
+
+/** Draws an SVG stroke on — used by the confidence rings and the spine trace. */
+@keyframes draw-stroke {
+  from {
+    stroke-dashoffset: var(--draw-length, 1000);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/** Fills a bar from zero to its measured width. */
+@keyframes grow-bar {
+  from {
+    transform: scale3d(0, 1, 1);
+  }
+  to {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale3d(0.97, 0.97, 1);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Utility animation classes                                                  */
+/* -------------------------------------------------------------------------- */
+
+.animate-fade {
+  animation: fade-in var(--motion-duration-normal) var(--motion-easing-entrance) both;
+}
+
+.animate-rise {
+  animation: rise-in var(--motion-duration-slow) var(--motion-easing-entrance) both;
+}
+
+.animate-slide {
+  animation: slide-in-right var(--motion-duration-normal) var(--motion-easing-entrance) both;
+}
+
+.animate-scale {
+  animation: scale-in var(--motion-duration-normal) var(--motion-easing-entrance) both;
+}
+
+.animate-pop {
+  animation: pop-in var(--motion-duration-slow) var(--motion-easing-spring) both;
+}
+
+.animate-spin {
+  animation: spin var(--motion-duration-deliberate) var(--motion-easing-linear) infinite;
+}
+
+.animate-pulse {
+  animation: pulse-soft 1.6s var(--motion-easing-standard) infinite;
+}
+
+/**
+ * Entrance choreography. Apply `.stagger` to a container and children animate
+ * in sequence. `--i` is set inline by the component from the array index.
+ */
+.stagger > * {
+  animation: rise-in var(--motion-duration-slow) var(--motion-easing-entrance) both;
+  animation-delay: calc(var(--i, 0) * var(--motion-stagger));
+}
+
+/* Skeleton placeholder ---------------------------------------------------- */
+.skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-neutral-100) 25%,
+    var(--color-neutral-200) 37%,
+    var(--color-neutral-100) 63%
+  );
+  background-size: 300% 100%;
+  animation: shimmer 1.4s var(--motion-easing-linear) infinite;
+  border-radius: var(--radius-md);
+  color: transparent;
+  user-select: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Interaction transitions                                                    */
+/* -------------------------------------------------------------------------- */
+
+.interactive {
+  transition:
+    transform var(--motion-duration-fast) var(--motion-easing-standard),
+    box-shadow var(--motion-duration-fast) var(--motion-easing-standard),
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    border-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.interactive:active {
+  transform: translate3d(0, 1px, 0);
+}
+
+/** Lift on hover — only on devices that actually have a hover-capable pointer. */
+@media (hover: hover) and (pointer: fine) {
+  .lift:hover {
+    transform: translate3d(0, -3px, 0);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Reduced motion                                                             */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Vestibular disorders make large motion genuinely painful. Honour the OS
+ * setting: keep state changes instant and visible, remove the movement.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin,
+  .animate-pulse,
+  .skeleton {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  .interactive:active,
+  .lift:hover {
+    transform: none;
+  }
+}

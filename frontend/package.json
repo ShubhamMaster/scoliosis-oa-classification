@@ -1,0 +1,30 @@
+{
+  "name": "orthoscan-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Clinical interface for X-ray based scoliosis and knee osteoarthritis screening.",
+  "type": "module",
+  "engines": {
+    "node": ">=18.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run theme && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "theme": "node scripts/generate-theme.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

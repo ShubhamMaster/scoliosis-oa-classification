@@ -1,0 +1,19 @@
+/*
+ * Stylesheet entry point. Order matters:
+ *
+ *   1. theme.generated.css  — the CSS variables, generated from tokens.js
+ *   2. reset.css            — element defaults that consume those variables
+ *   3. animations.css       — keyframes and motion utilities
+ *   4. utilities.css        — layout primitives and shared component classes
+ *   5. app.css              — application shell
+ *   6. components.css       — feature components
+ *
+ * Nothing below step 1 contains a literal colour, size, radius or duration.
+ */
+
+@import './theme/theme.generated.css';
+@import './styles/reset.css';
+@import './styles/animations.css';
+@import './styles/utilities.css';
+@import './styles/app.css';
+@import './styles/components.css';

@@ -1,0 +1,389 @@
+/*
+ * Application shell: header, navigation, page scaffolding, footer.
+ */
+
+/* -------------------------------------------------------------------------- */
+/*  Header                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  background-color: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: var(--border-thin) solid var(--border-subtle);
+}
+
+.app-header__inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  height: var(--layout-header-height);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.brand:hover {
+  color: var(--text-primary);
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: var(--ui-control-height-md);
+  height: var(--ui-control-height-md);
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--color-primary-600), var(--color-accent-600));
+  color: var(--text-inverse);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--motion-duration-normal) var(--motion-easing-spring);
+}
+
+.brand:hover .brand__mark {
+  transform: rotate(-6deg) scale(1.05);
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: var(--font-leading-tight);
+  min-width: 0;
+}
+
+.brand__name {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--font-tracking-tight);
+}
+
+.brand__tagline {
+  font-size: var(--font-size-2xs);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+/* Hidden on narrow screens — the mobile bottom bar takes over. */
+.app-nav {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline: auto;
+}
+
+.app-nav__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-secondary);
+  transition:
+    background-color var(--motion-duration-fast) var(--motion-easing-standard),
+    color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.app-nav__link:hover {
+  background-color: var(--action-ghost-hover);
+  color: var(--text-brand);
+}
+
+.app-nav__link--active {
+  background-color: var(--bg-brand-subtle);
+  color: var(--text-brand);
+  font-weight: var(--font-weight-semibold);
+}
+
+.app-header__status {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-full);
+  border: var(--border-thin) solid var(--border-subtle);
+  background-color: var(--bg-subtle);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--font-tracking-wide);
+  color: var(--text-secondary);
+}
+
+.status-pill--online .dot {
+  background-color: var(--color-severity-normal-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-severity-normal-500) 22%, transparent);
+}
+
+.status-pill--offline .dot {
+  background-color: var(--color-severity-severe-500);
+}
+
+.status-pill__text {
+  display: none;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Calibration banner                                                         */
+/* -------------------------------------------------------------------------- */
+
+.calibration-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--layout-container-pad);
+  background-color: var(--color-severity-mild-50);
+  border-bottom: var(--border-thin) solid var(--color-severity-mild-200);
+  color: var(--color-severity-mild-900);
+  font-size: var(--font-size-sm);
+  line-height: var(--font-leading-snug);
+  animation: fade-in var(--motion-duration-normal) var(--motion-easing-entrance) both;
+}
+
+.calibration-banner svg {
+  flex-shrink: 0;
+  color: var(--color-severity-mild-600);
+}
+
+.calibration-banner code {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-severity-mild-100);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Page scaffolding                                                           */
+/* -------------------------------------------------------------------------- */
+
+.app-main {
+  flex: 1 1 auto;
+  /* Clears the fixed mobile navigation bar. */
+  padding-bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--layout-section-gap);
+  padding-block: clamp(var(--space-6), 4vw, var(--space-12));
+}
+
+.page__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: var(--layout-container-narrow);
+}
+
+.page__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.page__section-head h2 {
+  margin-bottom: var(--space-1);
+}
+
+.page__toolbar {
+  gap: var(--space-3);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Footer                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.app-footer {
+  border-top: var(--border-thin) solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  padding-block: var(--space-6);
+  margin-bottom: calc(var(--space-16) + env(safe-area-inset-bottom));
+}
+
+.app-footer__inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Mobile navigation                                                          */
+/* -------------------------------------------------------------------------- */
+
+.mobile-nav {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: var(--z-header);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  background-color: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: var(--border-thin) solid var(--border-subtle);
+  padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: var(--shadow-lg);
+}
+
+.mobile-nav__link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-1);
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-tertiary);
+  transition: color var(--motion-duration-fast) var(--motion-easing-standard);
+}
+
+.mobile-nav__link svg {
+  transition: transform var(--motion-duration-normal) var(--motion-easing-spring);
+}
+
+.mobile-nav__link--active {
+  color: var(--text-brand);
+}
+
+.mobile-nav__link--active svg {
+  transform: translate3d(0, -2px, 0) scale(1.08);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Hero                                                                       */
+/* -------------------------------------------------------------------------- */
+
+.hero {
+  display: grid;
+  gap: var(--space-10);
+  align-items: center;
+  grid-template-columns: 1fr;
+}
+
+.hero__content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hero__title {
+  font-size: var(--font-size-4xl);
+  max-width: 18ch;
+}
+
+.hero__accent {
+  background: linear-gradient(120deg, var(--color-primary-600), var(--color-accent-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero__actions {
+  margin-top: var(--space-2);
+}
+
+.hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.hero__visual {
+  display: none;
+  justify-content: center;
+}
+
+.pipeline-diagram {
+  width: 100%;
+  max-width: 21rem;
+  filter: drop-shadow(var(--shadow-sm));
+}
+
+.pipeline-diagram__step {
+  animation: rise-in var(--motion-duration-slow) var(--motion-easing-entrance) both;
+  animation-delay: calc(var(--i, 0) * var(--motion-stagger));
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Analyze layout                                                             */
+/* -------------------------------------------------------------------------- */
+
+.analyze-grid {
+  display: grid;
+  gap: var(--space-6);
+  /* Single column until there is genuinely room for two — no breakpoint guess. */
+  grid-template-columns: 1fr;
+  align-items: start;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Wider viewports                                                            */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * The only media queries in the application. Values mirror the `breakpoints`
+ * block in tokens.js; the generated theme file documents them at the top.
+ */
+
+@media (min-width: 768px) {
+  .status-pill__text {
+    display: inline;
+  }
+
+  .app-footer__inner {
+    flex-direction: row;
+    justify-content: space-between;
+    text-align: left;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-nav {
+    display: flex;
+  }
+
+  .mobile-nav {
+    display: none;
+  }
+
+  .app-main,
+  .app-footer {
+    padding-bottom: 0;
+    margin-bottom: 0;
+  }
+
+  .app-footer {
+    padding-block: var(--space-6);
+  }
+
+  .hero {
+    grid-template-columns: 1.25fr 1fr;
+  }
+
+  .hero__visual {
+    display: flex;
+  }
+
+  .analyze-grid {
+    grid-template-columns: minmax(20rem, 24rem) 1fr;
+  }
+
+  /* The input panel follows the clinician down a long report. */
+  .analyze-grid > section:first-child {
+    position: sticky;
+    top: calc(var(--layout-header-height) + var(--space-4));
+  }
+}
