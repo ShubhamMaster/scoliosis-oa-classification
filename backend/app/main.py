@@ -36,7 +36,11 @@ async def lifespan(_app: FastAPI):
     the first clinician upload as fast as the hundredth.
     """
     logger.info("Starting %s v%s", settings.app_name, settings.app_version)
-    init_db()
+    result = init_db()
+    logger.info(
+        "Database schema at version %s (applied now: %s)",
+        result["current"], ", ".join(result["applied"]) or "nothing, already current",
+    )
     registry.load()
     yield
     logger.info("Shutting down.")

@@ -40,6 +40,8 @@ class PreprocessResult:
     working_size: int
     crop_box: tuple[int, int, int, int]  # x, y, w, h applied during border crop
     stages: list[str]
+    # x, y, width, height of the radiograph inside the square canvas, normalised to 0-1.
+    content_box: tuple[float, float, float, float] = (0.0, 0.0, 1.0, 1.0)
 
 
 class ImageDecodeError(ValueError):
@@ -117,9 +119,21 @@ def _letterbox(gray: np.ndarray, size: int) -> np.ndarray:
     return canvas
 
 
+def _letterbox_box(height: int, width: int, size: int) -> tuple[float, float, float, float]:
+    """Normalised (x, y, w, h) that `_letterbox` gives an image of this shape."""
+    scale = size / max(height, width)
+    new_w, new_h = max(1, int(round(width * scale))), max(1, int(round(height * scale)))
+    top, left = (size - new_h) // 2, (size - new_w) // 2
+    return (left / size, top / size, new_w / size, new_h / size)
+
+
 def preprocess(raw: bytes, size: int = 320, *, enhance: bool = True) -> PreprocessResult:
     """Run the full pipeline and return both model input and display image."""
-    gray = decode_image(raw)
+    return preprocess_gray(decode_image(raw), size, enhance=enhance)
+
+
+def preprocess_gray(gray: np.ndarray, size: int = 320, *, enhance: bool = True) -> PreprocessResult:
+    """The same pipeline for an image that is already decoded (used when scoring crops)."""
     original_size = (int(gray.shape[1]), int(gray.shape[0]))
     stages: list[str] = ["decode"]
 
@@ -135,6 +149,7 @@ def preprocess(raw: bytes, size: int = 320, *, enhance: bool = True) -> Preproce
         stages.append("edge-preserving-denoise")
 
     canvas = _letterbox(cropped, size)
+    content_box = _letterbox_box(cropped.shape[0], cropped.shape[1], size)
     stages.append(f"letterbox-{size}")
 
     display_gray = canvas.copy()
@@ -159,6 +174,7 @@ def preprocess(raw: bytes, size: int = 320, *, enhance: bool = True) -> Preproce
         working_size=size,
         crop_box=crop_box,
         stages=stages,
+        content_box=content_box,
     )
 
 

@@ -18,6 +18,9 @@ const AnalyzePage = lazy(() =>
 const HistoryPage = lazy(() =>
   import('./pages/History').then((module) => ({ default: module.HistoryPage })),
 );
+const ReportPage = lazy(() =>
+  import('./pages/Report').then((module) => ({ default: module.ReportPage })),
+);
 const ModelInfoPage = lazy(() =>
   import('./pages/ModelInfo').then((module) => ({ default: module.ModelInfoPage })),
 );
@@ -68,6 +71,14 @@ createRoot(document.getElementById('root')!).render(
               element={
                 <Suspense fallback={<RouteFallback />}>
                   <HistoryPage />
+                </Suspense>
+              }
+            />
+            <Route
+              path="report/:scanId"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <ReportPage />
                 </Suspense>
               }
             />

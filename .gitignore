@@ -13,9 +13,13 @@ env/
 backend/storage/
 backend/weights/*.pt
 backend/weights/*.pth
+backend/weights/knee_ensemble/
 backend/weights/*_history.json
 backend/.env
 backend/data/
+backend/research/data/
+backend/research/results/
+backend/research/orthoscan_code.zip
 
 # Keep the weights directory in the tree so the API has somewhere to look.
 !backend/weights/.gitkeep
@@ -39,3 +43,6 @@ frontend/src/theme/theme.generated.css
 .DS_Store
 Thumbs.db
 *.swp
+
+# Colab result archives dropped into the repo root
+/results_*.zip

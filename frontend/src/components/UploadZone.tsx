@@ -20,6 +20,8 @@ interface UploadZoneProps {
   file: File | null;
   previewUrl: string | null;
   onClear: () => void;
+  /** Open the crop tool for the staged image. */
+  onCrop?: () => void;
 }
 
 export function UploadZone({
@@ -29,6 +31,7 @@ export function UploadZone({
   file,
   previewUrl,
   onClear,
+  onCrop,
 }: UploadZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setDragging] = useState(false);
@@ -102,6 +105,17 @@ export function UploadZone({
           </p>
         </div>
         <div className="row-tight">
+          {onCrop && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={onCrop}
+              disabled={disabled}
+              title="Select one X-ray or one knee inside this picture"
+            >
+              Crop
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-secondary btn-sm"

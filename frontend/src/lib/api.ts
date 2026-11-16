@@ -9,6 +9,8 @@
 import type {
   AnalyzeOptions,
   AppConfig,
+  ContentBox,
+  CropSuggestion,
   ModelStatus,
   ScalesResponse,
   ScanListResponse,
@@ -16,22 +18,72 @@ import type {
   ScanStats,
 } from './types';
 
+/** Cut a normalised box out of an image file, in the browser, at full resolution. */
+export async function cropFile(file: File, box: ContentBox, suffix = 'crop'): Promise<File> {
+  const bitmap = await createImageBitmap(file);
+  const sx = Math.round(box.x * bitmap.width);
+  const sy = Math.round(box.y * bitmap.height);
+  const sw = Math.max(1, Math.round(box.width * bitmap.width));
+  const sh = Math.max(1, Math.round(box.height * bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = sw;
+  canvas.height = sh;
+  canvas.getContext('2d')!.drawImage(bitmap, sx, sy, sw, sh, 0, 0, sw, sh);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('The browser could not crop this image.');
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-${suffix}.png`, { type: 'image/png' });
+}
+
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
 
 export class ApiError extends Error {
   readonly status: number;
+  /** Machine-readable reason, e.g. `unsupported_image` when the input gate rejects an upload. */
+  readonly code: string | null;
+  /** Short headline for a rejected upload, e.g. "This looks like a hand or wrist X-ray". */
+  readonly title: string | null;
+  /** Parts of a rejected picture that could be analysed on their own. */
+  suggestions: CropSuggestion[] = [];
 
-  constructor(message: string, status: number) {
+  constructor(
+    message: string,
+    status: number,
+    code: string | null = null,
+    title: string | null = null,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
+    this.title = title;
   }
 }
 
-async function readError(response: Response): Promise<string> {
+interface ErrorInfo {
+  message: string;
+  code: string | null;
+  title?: string | null;
+  suggestions?: CropSuggestion[];
+}
+
+async function readError(response: Response): Promise<ErrorInfo> {
+  const info = await readErrorBody(response);
+  return typeof info === 'string' ? { message: info, code: null } : info;
+}
+
+async function readErrorBody(response: Response): Promise<string | ErrorInfo> {
   try {
     const body = await response.json();
     if (typeof body?.detail === 'string') return body.detail;
+    if (body?.detail && typeof body.detail.message === 'string') {
+      return {
+        message: body.detail.message,
+        code: body.detail.code ?? null,
+        title: typeof body.detail.title === 'string' ? body.detail.title : null,
+        suggestions: Array.isArray(body.detail.suggestions) ? body.detail.suggestions : [],
+      };
+    }
     if (Array.isArray(body?.detail)) {
       return body.detail.map((d: { msg?: string }) => d.msg ?? 'Invalid input').join('; ');
     }
@@ -53,7 +105,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
-  if (!response.ok) throw new ApiError(await readError(response), response.status);
+  if (!response.ok) {
+    const { message, code, title, suggestions } = await readError(response);
+    const error = new ApiError(message, response.status, code, title ?? null);
+    error.suggestions = suggestions ?? [];
+    throw error;
+  }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

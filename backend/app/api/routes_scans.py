@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse, Response
 from sqlalchemy import func, select
@@ -50,8 +48,8 @@ def list_scans(
 
 @router.get("/scans/stats", summary="Aggregate statistics for the dashboard")
 def scan_stats(session: Session = Depends(get_session)) -> dict:
-    records = session.execute(select(ScanRecord)).scalars().all()
-    total = len(records)
+    # All aggregation runs inside PostgreSQL; only five summary rows are loaded.
+    total = session.execute(select(func.count()).select_from(ScanRecord)).scalar_one()
 
     if total == 0:
         return {
@@ -67,24 +65,40 @@ def scan_stats(session: Session = Depends(get_session)) -> dict:
             "latest": [],
         }
 
-    by_region = Counter(r.region for r in records)
-    by_tone = Counter(r.tone for r in records)
-    by_grade = Counter(f"{r.region}:{r.grade_code}" for r in records)
-    # "Flagged" = anything a clinician should look at first.
-    flagged = sum(1 for r in records if r.tone in {"moderate", "severe"})
+    def grouped(*columns) -> list[tuple]:
+        return session.execute(
+            select(*columns, func.count()).group_by(*columns)
+        ).all()
 
-    latest = sorted(records, key=lambda r: r.created_at, reverse=True)[:5]
+    by_region = {region: n for region, n in grouped(ScanRecord.region)}
+    by_tone = {tone: n for tone, n in grouped(ScanRecord.tone)}
+    by_grade = {f"{region}:{code}": n for region, code, n in grouped(ScanRecord.region, ScanRecord.grade_code)}
+
+    averages = session.execute(
+        select(
+            func.avg(ScanRecord.confidence),
+            func.avg(ScanRecord.total_ms),
+            func.avg(ScanRecord.quality_score),
+            func.count().filter(ScanRecord.low_confidence.is_(True)),
+        )
+    ).one()
+    latest = (
+        session.execute(select(ScanRecord).order_by(ScanRecord.created_at.desc()).limit(5))
+        .scalars()
+        .all()
+    )
 
     return {
         "total": total,
         "by_region": {region: by_region.get(region, 0) for region in BODY_REGIONS},
-        "by_tone": dict(by_tone),
-        "by_grade": dict(by_grade),
-        "average_confidence": round(sum(r.confidence for r in records) / total, 4),
-        "average_latency_ms": round(sum(r.total_ms for r in records) / total, 1),
-        "average_quality": round(sum(r.quality_score for r in records) / total, 1),
-        "low_confidence_count": sum(1 for r in records if r.low_confidence),
-        "flagged_count": flagged,
+        "by_tone": by_tone,
+        "by_grade": by_grade,
+        "average_confidence": round(float(averages[0]), 4),
+        "average_latency_ms": round(float(averages[1]), 1),
+        "average_quality": round(float(averages[2]), 1),
+        "low_confidence_count": int(averages[3]),
+        # "Flagged" = anything a clinician should look at first.
+        "flagged_count": sum(n for tone, n in by_tone.items() if tone in {"moderate", "severe"}),
         "latest": [r.summary() for r in latest],
     }
 
@@ -187,6 +201,24 @@ def text_report(scan_id: str, session: Session = Depends(get_session)) -> dict:
     ]
     if record.cobb_angle is not None:
         lines.append(f"Cobb angle     : {record.cobb_angle:.1f} degrees")
+    clinical = report.get("clinical") or {}
+    if clinical.get("group_label"):
+        lines.append(f"Severity group : {clinical['group_label']}")
+        lines.append(
+            "Osteoarthritis : "
+            + ("present" if clinical.get("oa_present") else "no definite OA")
+            + f" (OA probability {clinical.get('oa_probability', 0) * 100:.0f}%)"
+        )
+    held_out = {k: v for k, v in (clinical.get("held_out_accuracy") or {}).items() if v is not None}
+    if held_out:
+        lines.append(
+            "Held-out accuracy: "
+            + ", ".join(
+                f"{name.replace('_', ' ')} {value:.2f} deg" if name.endswith("_deg")
+                else f"{name.replace('_', ' ')} {value * 100:.1f}%"
+                for name, value in held_out.items()
+            )
+        )
     lines += [
         f"Image quality  : {record.quality_score:.1f}/100",
         f"Model          : {record.backbone} ({'calibrated' if record.calibrated else 'UNCALIBRATED'})",

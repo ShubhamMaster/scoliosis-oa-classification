@@ -13,19 +13,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CropTool } from '../components/CropTool';
 import { Alert, ScanProgress } from '../components/Feedback';
 import { Icon } from '../components/Icon';
-import { DataList, PipelineTimeline, QualityMeter } from '../components/Metrics';
-import { ProbabilityBars } from '../components/ProbabilityBars';
-import { RadiographViewer } from '../components/RadiographViewer';
-import { SeverityScale } from '../components/SeverityScale';
-import { ConfidenceRing } from '../components/ConfidenceRing';
-import { ToneBadge, ToneScope } from '../components/ToneScope';
+import { ReportView } from '../components/ReportView';
 import { UploadZone } from '../components/UploadZone';
 import { useApp } from '../app/AppContext';
-import { analyze, getTextReport } from '../lib/api';
-import { degrees, formatDateTime, milliseconds, percent } from '../lib/format';
-import type { RegionCode, ScanReport } from '../lib/types';
+import { analyze, ApiError, cropFile, getTextReport } from '../lib/api';
+import { milliseconds } from '../lib/format';
+import type { CropSuggestion, RegionCode, ScanReport } from '../lib/types';
 
 type RegionChoice = 'auto' | RegionCode;
 
@@ -47,6 +43,11 @@ export function AnalyzePage() {
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<ScanReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // True when the input gate refused the upload (not a spine/knee radiograph).
+  const [rejected, setRejected] = useState(false);
+  const [rejectionTitle, setRejectionTitle] = useState<string | null>(null);
+  const [cropping, setCropping] = useState(false);
+  const [suggestions, setSuggestions] = useState<CropSuggestion[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
 
@@ -63,20 +64,28 @@ export function AnalyzePage() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  // On a phone the crop tool opens below the form; bring it into view.
+  useEffect(() => {
+    if (cropping) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [cropping]);
+
   const handleSelect = useCallback((chosen: File) => {
     setFile(chosen);
     setReport(null);
     setError(null);
+    setCropping(false);
   }, []);
 
   const handleClear = useCallback(() => {
     setFile(null);
     setReport(null);
     setError(null);
+    setCropping(false);
   }, []);
 
-  const runAnalysis = async () => {
-    if (!file || busy) return;
+  const runAnalysis = async (override?: File) => {
+    const target = override ?? file;
+    if (!target || busy) return;
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -84,10 +93,12 @@ export function AnalyzePage() {
 
     setBusy(true);
     setError(null);
+    setRejected(false);
+    setSuggestions([]);
     setReport(null);
 
     try {
-      const result = await analyze(file, {
+      const result = await analyze(target, {
         region: region === 'auto' ? null : region,
         explain,
         save,
@@ -105,10 +116,32 @@ export function AnalyzePage() {
     } catch (caught) {
       if ((caught as Error)?.name === 'AbortError') return;
       const message = caught instanceof Error ? caught.message : 'Analysis failed.';
+      const wasRejected = caught instanceof ApiError && caught.code === 'unsupported_image';
+      setRejected(wasRejected);
+      setRejectionTitle(caught instanceof ApiError ? caught.title : null);
+      setSuggestions(caught instanceof ApiError ? caught.suggestions : []);
       setError(message);
-      notify(message, 'danger');
+      notify(
+        wasRejected
+          ? `Not analysed: ${(caught as ApiError).title ?? 'not a spine or knee X-ray'}`
+          : message,
+        wasRejected ? 'warning' : 'danger',
+      );
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Analyse one of the regions the server proposed (one knee of two, one X-ray of several).
+  const analyseSuggestion = async (suggestion: CropSuggestion) => {
+    if (!file || busy) return;
+    try {
+      const cropped = await cropFile(file, suggestion.box, suggestion.region);
+      setFile(cropped);
+      setCropping(false);
+      await runAnalysis(cropped);
+    } catch (caught) {
+      notify(caught instanceof Error ? caught.message : 'Could not crop the image.', 'danger');
     }
   };
 
@@ -152,6 +185,7 @@ export function AnalyzePage() {
             previewUrl={previewUrl}
             onSelect={handleSelect}
             onClear={handleClear}
+            onCrop={() => setCropping(true)}
             disabled={busy}
           />
 
@@ -195,7 +229,7 @@ export function AnalyzePage() {
           <button
             type="button"
             className="btn btn-primary btn-lg"
-            onClick={runAnalysis}
+            onClick={() => void runAnalysis()}
             disabled={!file || busy}
           >
             {busy ? (
@@ -214,8 +248,33 @@ export function AnalyzePage() {
           <ScanProgress active={busy} />
 
           {error && (
-            <Alert variant="danger" title="Analysis failed" onDismiss={() => setError(null)}>
+            <Alert
+              variant={rejected ? 'warning' : 'danger'}
+              title={
+                rejected
+                  ? `Not analysed — ${rejectionTitle ?? 'not a spine or knee X-ray'}`
+                  : 'Analysis failed'
+              }
+              onDismiss={() => setError(null)}
+            >
               {error}
+              {rejected && file && !cropping && (
+                <div className="alert__action">
+                  {suggestions.map((suggestion) => (
+                    <button
+                      key={`${suggestion.box.x}-${suggestion.box.y}`}
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => void analyseSuggestion(suggestion)}
+                    >
+                      {suggestion.label}
+                    </button>
+                  ))}
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCropping(true)}>
+                    {suggestions.length > 0 ? 'Select the area myself' : 'Crop the picture to one X-ray'}
+                  </button>
+                </div>
+              )}
             </Alert>
           )}
         </section>
@@ -224,242 +283,43 @@ export function AnalyzePage() {
         {/*  Result panel                                                     */}
         {/* ---------------------------------------------------------------- */}
         <section className="stack" ref={resultRef} aria-label="Scan result">
-          {!report && !busy && <IdlePanel hasFile={Boolean(file)} />}
+          {cropping && file && previewUrl && (
+            <CropTool
+              src={previewUrl}
+              file={file}
+              onDone={handleSelect}
+              onCancel={() => setCropping(false)}
+            />
+          )}
+
+          {!report && !busy && !cropping && <IdlePanel hasFile={Boolean(file)} />}
 
           {report && (
-            <>
-              <ToneScope tone={report.prediction.tone} className="card verdict animate-rise">
-                <div className="verdict__head">
-                  <div className="stack-sm" style={{ minWidth: 0 }}>
-                    <div className="row-tight">
-                      <Icon
-                        name={report.region.code === 'spine' ? 'spine' : 'knee'}
-                        size="sm"
-                        className="text-secondary"
-                      />
-                      <span className="text-xs text-tertiary">{report.region.label}</span>
-                    </div>
-                    <h2 className="verdict__title">{report.prediction.grade_label}</h2>
-                    <p className="text-sm text-secondary">{report.condition.name}</p>
-                  </div>
-
-                  <ConfidenceRing
-                    value={report.prediction.confidence}
-                    tone={report.prediction.tone}
-                    sublabel={
-                      report.prediction.source === 'cobb_angle' ? 'trace quality' : 'confidence'
-                    }
-                  />
-                </div>
-
-                <p className="verdict__summary">{report.prediction.summary}</p>
-
-                <div className="verdict__chips">
-                  <ToneBadge tone={report.prediction.tone}>
-                    {report.prediction.short_label}
-                  </ToneBadge>
-                  {report.cobb && (
-                    <span className="badge badge-brand">
-                      Cobb {degrees(report.cobb.angle_deg)} ({report.cobb.method})
-                    </span>
-                  )}
-                  {report.prediction.source === 'cobb_angle' && (
-                    <span className="badge badge-accent">Graded from measured angle</span>
-                  )}
-                  <span className="badge badge-neutral">
-                    <Icon name="clock" size="sm" />
-                    {milliseconds(report.pipeline.total_ms)}
-                  </span>
-                  {report.prediction.low_confidence && (
-                    <span className="badge badge-neutral">Low confidence</span>
-                  )}
-                </div>
-
-                <div className="verdict__actions no-print">
+            <ReportView
+              report={report}
+              scale={scale}
+              actions={
+                <>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={downloadReport}>
                     <Icon name="download" size="sm" />
                     Download report
                   </button>
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-sm"
-                    onClick={() => window.print()}
-                  >
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.print()}>
                     Print
                   </button>
                   {report.saved && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
-                      onClick={() => navigate('/history')}
+                      onClick={() => navigate(`/report/${report.scan_id}`)}
                     >
-                      View in history
+                      Open full report
                       <Icon name="arrow-right" size="sm" />
                     </button>
                   )}
-                </div>
-              </ToneScope>
-
-              {report.notes.length > 0 && (
-                <Alert
-                  variant={report.model.calibrated ? 'warning' : 'danger'}
-                  title="Notes on this result"
-                >
-                  <ul className="note-list">
-                    {report.notes.map((note) => (
-                      <li key={note}>{note}</li>
-                    ))}
-                  </ul>
-                </Alert>
-              )}
-
-              <div className="card-flush animate-rise">
-                <RadiographViewer
-                  scanImage={report.images.processed}
-                  heatmapImage={report.images.heatmap}
-                  regionsOfInterest={report.explainability.regions_of_interest}
-                  cobb={report.cobb}
-                  filename={report.filename}
-                />
-              </div>
-
-              {scale && (
-                <div className="card animate-rise">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">{scale.name}</h3>
-                      <p className="card-subtitle">{scale.measurement}</p>
-                    </div>
-                  </div>
-                  <SeverityScale
-                    scale={scale}
-                    activeCode={report.prediction.grade_code}
-                    measuredAngle={report.cobb?.angle_deg ?? null}
-                  />
-                </div>
-              )}
-
-              <div className="grid-auto-md">
-                <div className="card animate-rise">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">Classifier distribution</h3>
-                      <p className="card-subtitle">
-                        Top-2 margin {percent(report.prediction.margin, 1)} · entropy{' '}
-                        {report.prediction.entropy.toFixed(2)}
-                        {report.prediction.source === 'cobb_angle' &&
-                          ' · not used for the reported grade'}
-                      </p>
-                    </div>
-                  </div>
-                  <ProbabilityBars
-                    items={report.prediction.probabilities}
-                    selected={report.prediction.classifier_grade_code}
-                  />
-                </div>
-
-                <div className="card animate-rise">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">Image quality</h3>
-                      <p className="card-subtitle">Objective, no-reference metrics</p>
-                    </div>
-                  </div>
-                  <QualityMeter
-                    score={report.quality.score}
-                    sharpness={report.quality.sharpness}
-                    contrast={report.quality.contrast}
-                    brightness={report.quality.brightness}
-                  />
-                </div>
-              </div>
-
-              <div className="card animate-rise">
-                <div className="card-header">
-                  <div>
-                    <h3 className="card-title">Clinical interpretation</h3>
-                    <p className="card-subtitle">Generated from the {scale?.name ?? 'grading'} scale</p>
-                  </div>
-                </div>
-                <div className="stack">
-                  <Finding
-                    title="Radiographic findings"
-                    body={report.prediction.radiographic_findings}
-                  />
-                  <Finding title="Recommendation" body={report.prediction.recommendation} />
-                  {report.cobb && (
-                    <Finding
-                      title="Cobb angle measurement"
-                      body={
-                        `Reported angle ${degrees(report.cobb.angle_deg)} via the ${report.cobb.method} ` +
-                        `estimator. Geometric midline trace: ${degrees(report.cobb.geometric_angle_deg)} ` +
-                        `(trace quality ${percent(report.cobb.geometric_confidence, 0)})` +
-                        (report.cobb.model_angle_deg !== null
-                          ? `; regression head: ${degrees(report.cobb.model_angle_deg)}.`
-                          : '.')
-                      }
-                    />
-                  )}
-                  <p className="disclaimer">{report.disclaimer}</p>
-                </div>
-              </div>
-
-              <div className="grid-auto-md">
-                <div className="card animate-rise">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">Pipeline timing</h3>
-                      <p className="card-subtitle">Measured server-side, per stage</p>
-                    </div>
-                  </div>
-                  <PipelineTimeline
-                    timings={report.pipeline.timings_ms}
-                    total={report.pipeline.total_ms}
-                  />
-                </div>
-
-                <div className="card animate-rise">
-                  <div className="card-header">
-                    <div>
-                      <h3 className="card-title">Run details</h3>
-                      <p className="card-subtitle">Provenance for this result</p>
-                    </div>
-                  </div>
-                  <DataList
-                    items={[
-                      ['Scan ID', <span className="mono">{report.scan_id}</span>],
-                      ['Captured', formatDateTime(report.created_at)],
-                      ['Source file', report.filename],
-                      [
-                        'Region routing',
-                        report.region.source === 'user'
-                          ? 'Set manually'
-                          : `${percent(report.region.confidence, 1)} confidence`,
-                      ],
-                      ['Backbone', <span className="mono">{report.model.backbone}</span>],
-                      [
-                        'Weights',
-                        report.model.calibrated ? (
-                          <span className="badge badge-accent">
-                            {report.model.checkpoint ?? 'trained'}
-                          </span>
-                        ) : (
-                          <span className="badge badge-neutral">Uncalibrated</span>
-                        ),
-                      ],
-                      ['Device', <span className="mono">{report.model.device}</span>],
-                      ['Explainability', report.explainability.enabled ? 'Grad-CAM' : 'Disabled'],
-                      [
-                        'Preprocessing',
-                        <span className="text-xs mono">
-                          {report.pipeline.preprocess_stages.join(' → ')}
-                        </span>,
-                      ],
-                    ]}
-                  />
-                </div>
-              </div>
-            </>
+                </>
+              }
+            />
           )}
         </section>
       </div>
@@ -499,15 +359,6 @@ function Toggle({
         <span>{label}</span>
       </label>
       {hint && <p className="field-hint">{hint}</p>}
-    </div>
-  );
-}
-
-function Finding({ title, body }: { title: string; body: string }) {
-  return (
-    <div className="finding">
-      <h4 className="finding__title">{title}</h4>
-      <p className="finding__body">{body}</p>
     </div>
   );
 }

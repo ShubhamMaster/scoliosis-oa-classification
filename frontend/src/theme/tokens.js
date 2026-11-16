@@ -417,6 +417,8 @@ export const components = {
   'progress-track': '0.5rem',
   'scrollbar-width': '0.625rem',
   'viewer-min-height': 'clamp(18rem, 42vh, 30rem)',
+  // Tallest the radiograph may be drawn; its width follows from its own aspect ratio.
+  'viewer-max-height': 'min(72vh, 44rem)',
 };
 
 /* -------------------------------------------------------------------------- */

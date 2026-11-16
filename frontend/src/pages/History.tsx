@@ -170,9 +170,13 @@ export function HistoryPage() {
                     size="sm"
                     className="text-tertiary"
                   />
-                  <span className="history-row__file mono truncate" title={scan.filename}>
+                  <Link
+                    to={`/report/${scan.scan_id}`}
+                    className="history-row__file mono truncate"
+                    title={`Open the report for ${scan.filename}`}
+                  >
                     {shortenFilename(scan.filename, 30)}
-                  </span>
+                  </Link>
                   {!scan.calibrated && <span className="badge badge-neutral">Uncalibrated</span>}
                 </div>
                 <p className="text-xs text-tertiary">
@@ -202,15 +206,24 @@ export function HistoryPage() {
                 </div>
               </dl>
 
-              <button
-                type="button"
-                className="btn btn-danger btn-sm btn-icon"
-                onClick={() => void handleDelete(scan.scan_id)}
-                disabled={pendingDelete === scan.scan_id}
-                aria-label={`Delete scan ${scan.filename}`}
-              >
-                <Icon name="trash" size="sm" />
-              </button>
+              <div className="history-row__actions">
+                <Link
+                  to={`/report/${scan.scan_id}`}
+                  className="btn btn-secondary btn-sm"
+                  aria-label={`Open the report for ${scan.filename}`}
+                >
+                  Open report
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm btn-icon"
+                  onClick={() => void handleDelete(scan.scan_id)}
+                  disabled={pendingDelete === scan.scan_id}
+                  aria-label={`Delete scan ${scan.filename}`}
+                >
+                  <Icon name="trash" size="sm" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>

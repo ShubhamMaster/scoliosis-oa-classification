@@ -7,6 +7,7 @@ import time
 from fastapi import APIRouter
 
 from ..config import settings
+from ..database import ping
 from ..ml.registry import registry
 
 router = APIRouter(tags=["health"])
@@ -26,8 +27,10 @@ def health() -> dict:
 
 @router.get("/ready", summary="Readiness probe — true only once models are warm")
 def ready() -> dict:
+    database_ok = ping()
     return {
-        "ready": registry.loaded,
+        "ready": registry.loaded and database_ok,
+        "database": "postgresql" if database_ok else "unreachable",
         "device": str(registry.device),
         "load_seconds": registry.load_seconds,
         "calibrated_branches": [k for k, v in registry.info.items() if v.calibrated],

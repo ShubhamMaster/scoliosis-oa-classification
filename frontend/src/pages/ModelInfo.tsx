@@ -18,6 +18,7 @@ import type { BranchInfo, ScaleDefinition } from '../lib/types';
 const BRANCH_TITLES: Record<string, string> = {
   spine: 'Spine branch — Scoliosis',
   knee: 'Knee branch — Osteoarthritis',
+  spine_detect: 'Spine screening — real radiographs',
 };
 
 export function ModelInfoPage() {
@@ -93,6 +94,44 @@ export function ModelInfoPage() {
                   '—'
                 ),
               ],
+              [
+                'Spine markings',
+                models?.spine_column?.enabled ? (
+                  <span>
+                    <span className="badge badge-accent">column network</span>{' '}
+                    {typeof models.spine_column.metrics?.centreline_error_pct_width === 'number'
+                      ? `centreline within ${models.spine_column.metrics.centreline_error_pct_width}% of image width on test films`
+                      : ''}
+                  </span>
+                ) : (
+                  <span className="badge badge-neutral">geometric trace</span>
+                ),
+              ],
+              [
+                'Image describer',
+                models?.describer?.enabled ? (
+                  <span>
+                    <span className="badge badge-accent">active</span>{' '}
+                    names {models.describer.classes?.length ?? 0} kinds of image
+                    {typeof models.describer.metrics?.accuracy === 'number'
+                      ? ` · ${percent(models.describer.metrics.accuracy as number, 0)} cross-validated accuracy`
+                      : ''}
+                  </span>
+                ) : (
+                  <span className="badge badge-neutral">not installed</span>
+                ),
+              ],
+              [
+                'Input scope gate',
+                models?.scope_gate?.enabled ? (
+                  <span>
+                    <span className="badge badge-accent">active</span>{' '}
+                    {models.scope_gate.bank_images} reference radiographs
+                  </span>
+                ) : (
+                  <span className="badge badge-neutral">not installed</span>
+                ),
+              ],
             ]}
           />
           <p className="field-hint">
@@ -109,7 +148,7 @@ export function ModelInfoPage() {
         <div className="page__section-head">
           <h2>Diagnostic branches</h2>
           <p className="text-sm text-secondary">
-            Two independent networks, each with its own backbone and grading head.
+            Independent networks, each with its own backbone, input size and head: knee grading, spine severity + Cobb angle, and real-radiograph spine screening.
           </p>
         </div>
 
@@ -144,7 +183,7 @@ export function ModelInfoPage() {
           <div className="card-header">
             <div>
               <h2 className="card-title">How a scan is processed</h2>
-              <p className="card-subtitle">Seven stages, all timed and reported per scan</p>
+              <p className="card-subtitle">Eight stages, all timed and reported per scan</p>
             </div>
           </div>
 
@@ -153,6 +192,10 @@ export function ModelInfoPage() {
               [
                 'Preprocessing',
                 'Decode (8 or 16-bit), crop the collimator border, CLAHE contrast enhancement, edge-preserving denoise, letterbox resize — no aspect-ratio distortion, because that would change joint-space width and curve geometry.',
+              ],
+              [
+                'Scope gate',
+                'Before anything is graded, the image is compared with thousands of reference spine and knee radiographs. If it is not close to any of them — a hand or chest X-ray, a photo, a screenshot — the upload is rejected and no report is produced.',
               ],
               [
                 'Region routing',
@@ -206,6 +249,9 @@ function BranchCard({
   const accuracy = branch.metrics?.accuracy as number | undefined;
   const balanced = branch.metrics?.balanced_accuracy as number | undefined;
   const angleMae = branch.metrics?.angle_mae_deg as number | undefined;
+  const ensemble = branch.ensemble ?? null;
+  const ensembleAccuracy = ensemble?.metrics?.accuracy as number | undefined;
+  const ensembleKappa = ensemble?.metrics?.quadratic_kappa as number | undefined;
 
   return (
     <article className="card stack" style={{ ['--i' as string]: index }}>
@@ -229,11 +275,27 @@ function BranchCard({
             'Warm forward pass',
             branch.warm_latency_ms != null ? milliseconds(branch.warm_latency_ms) : '—',
           ],
-          ['Validation accuracy', accuracy != null ? percent(accuracy, 2) : 'Not evaluated'],
+          [
+            ensemble ? 'Held-out accuracy (single network)' : 'Held-out accuracy',
+            accuracy != null ? percent(accuracy, 2) : 'Not evaluated',
+          ],
           [
             'Balanced accuracy',
             balanced != null ? percent(balanced, 2) : 'Not evaluated',
           ],
+          ...(ensemble
+            ? ([
+                ['Ensemble', `${ensemble.name} · ${ensemble.size} networks, soft vote`],
+                [
+                  'Held-out accuracy (ensemble)',
+                  ensembleAccuracy != null ? percent(ensembleAccuracy, 2) : 'Not evaluated',
+                ],
+                [
+                  'Weighted kappa (ensemble)',
+                  ensembleKappa != null ? ensembleKappa.toFixed(3) : 'Not evaluated',
+                ],
+              ] as Array<[string, React.ReactNode]>)
+            : []),
           ...(branchKey === 'spine'
             ? ([['Cobb angle MAE', angleMae != null ? `${angleMae.toFixed(2)}°` : 'Not evaluated']] as Array<
                 [string, React.ReactNode]

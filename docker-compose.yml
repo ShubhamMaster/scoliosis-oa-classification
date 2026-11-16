@@ -1,0 +1,23 @@
+# PostgreSQL for OrthoScan AI.  `docker compose up -d db`
+# Matches the default SOA_DATABASE_URL in backend/app/config.py.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: orthoscan-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: orthoscan
+      POSTGRES_PASSWORD: orthoscan
+      POSTGRES_DB: orthoscan
+    ports:
+      - "5432:5432"
+    volumes:
+      - orthoscan-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orthoscan -d orthoscan"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  orthoscan-pgdata:

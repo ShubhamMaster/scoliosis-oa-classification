@@ -20,19 +20,24 @@ startup — including loading and warming all three networks — takes under a s
 ```
 HTTP  ──►  routes_analyze  ──►  inference.analyse()
                                     │
-     preprocess ──► router ──► branch classifier ──► Cobb ──► Grad-CAM ──► report
+     readable? ──► one film? ──► preprocess ──► scope gate + describer ──► router ──► (spine) column ──► branch classifier ──► Cobb ──► Grad-CAM ──► report
       (OpenCV)    (MobileNetV3)   (ResNet/DenseNet)  (geometric        (shared
                                                       + regression)     forward pass)
                                     │
-                              SQLite (SQLAlchemy)
+                              PostgreSQL (SQLAlchemy)
 ```
 
-### Two diagnostic branches
+### Diagnostic networks
 
-| Branch  | Default backbone | Classes                              | Extra head            |
-| ------- | ---------------- | ------------------------------------ | --------------------- |
-| `spine` | ResNet-50        | 4 Cobb severity bands                | Cobb angle regression |
-| `knee`  | DenseNet-121     | 5 Kellgren-Lawrence grades           | —                     |
+| Network        | Default backbone | Input | Classes                                   | Extra head            |
+| -------------- | ---------------- | ----- | ----------------------------------------- | --------------------- |
+| `spine`        | ResNet-50        | 320   | 4 Cobb severity bands                     | Cobb angle regression |
+| `knee`         | DenseNet-121     | 224   | 5 Kellgren-Lawrence grades                | none                  |
+| `spine_detect` | DenseNet-121     | 320   | normal / scoliosis / spondylolisthesis    | none (optional)       |
+
+`spine_detect` is trained on real radiographs and reported next to the Cobb bands (which are learned
+from synthetic films); the report flags disagreement between the two. Each checkpoint stores its own
+input size, so the pipeline letterboxes the radiograph once per distinct size.
 
 Plus a MobileNetV3-Small **region router** that decides whether an upload is a spine or a knee, so
 a clinician never has to declare it and a mismatched image is flagged rather than silently graded
@@ -153,7 +158,9 @@ the `SOA_` prefix — see `.env.example`. Notable ones: `SOA_DEVICE` (`auto`/`cp
 
 ## Notes on storage
 
-SQLite with WAL so the history endpoint stays readable while a scan is being written. Timestamps
-are serialised with an explicit UTC offset (`as_utc_iso`) because SQLite has no timezone type and
-a naive string would be read by the browser as local time. Base64 image payloads are stripped
-before the report is persisted — the images go to disk, the JSON keeps the rest.
+PostgreSQL only (`SOA_DATABASE_URL`, psycopg 3). Reports are stored as JSONB next to flattened,
+indexed columns (region, grade, created_at) so filtering and the dashboard aggregates run inside the
+database. The connection pool pre-pings, so a PostgreSQL restart does not fail requests. Base64
+image payloads are stripped before the report is persisted: the images go to `storage/`, the JSONB
+keeps the rest (including the `spine_screening` block). `GET /api/ready` returns `ready: false` if
+the database is unreachable.

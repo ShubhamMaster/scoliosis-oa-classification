@@ -259,6 +259,63 @@ KNEE_OA_SCALE = ScaleDefinition(
 
 
 # ---------------------------------------------------------------------------
+# Knee severity groups
+# ---------------------------------------------------------------------------
+# Radiographic osteoarthritis is conventionally defined as KL >= 2; KL 0 and KL 1
+# ("doubtful") are both "no definite OA" and are the pair expert readers disagree on
+# most. Reporting the group next to the exact grade gives the clinician the decision
+# that matters (is there OA, and how severe) at a much higher reliability than the
+# five-way grade.
+KNEE_OA_THRESHOLD_INDEX = 2  # KL >= 2 means radiographic osteoarthritis
+
+
+@dataclass(frozen=True)
+class SeverityGroup:
+    code: str
+    label: str
+    tone: str
+    grade_codes: tuple[str, ...]
+
+    def to_dict(self) -> dict:
+        return {"code": self.code, "label": self.label, "tone": self.tone, "grade_codes": list(self.grade_codes)}
+
+
+KNEE_SEVERITY_GROUPS: list[SeverityGroup] = [
+    SeverityGroup("no_oa", "No definite osteoarthritis (KL 0-1)", TONE_NORMAL, ("kl0", "kl1")),
+    SeverityGroup("mild_oa", "Mild osteoarthritis (KL 2)", TONE_MILD, ("kl2",)),
+    SeverityGroup("moderate_oa", "Moderate osteoarthritis (KL 3)", TONE_MODERATE, ("kl3",)),
+    SeverityGroup("severe_oa", "Severe osteoarthritis (KL 4)", TONE_SEVERE, ("kl4",)),
+]
+
+
+def knee_group_for(grade_code: str) -> SeverityGroup:
+    for group in KNEE_SEVERITY_GROUPS:
+        if grade_code in group.grade_codes:
+            return group
+    raise ValueError(f"Unknown knee grade: {grade_code!r}")
+
+
+def band_probabilities_from_angle(angle_deg: float, sigma_deg: float) -> list[float]:
+    """Probability of each Cobb band given a regressed angle with Gaussian error `sigma_deg`.
+
+    `sigma_deg` is the network's RMSE on the validation split, so the reported confidence
+    reflects how often an angle this close to a band threshold lands in the right band.
+    """
+    from math import erf, sqrt
+
+    def cdf(x: float) -> float:
+        return 0.5 * (1.0 + erf((x - angle_deg) / (max(sigma_deg, 1e-6) * sqrt(2.0))))
+
+    out = []
+    for grade in SCOLIOSIS_SCALE.grades:
+        lower = cdf(grade.angle_min) if grade.angle_min is not None else 0.0
+        upper = cdf(grade.angle_max) if grade.angle_max is not None else 1.0
+        out.append(max(0.0, upper - lower))
+    total = sum(out) or 1.0
+    return [p / total for p in out]
+
+
+# ---------------------------------------------------------------------------
 # Body-region router
 # ---------------------------------------------------------------------------
 BODY_REGIONS: list[str] = ["spine", "knee"]

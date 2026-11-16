@@ -23,7 +23,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 from app.ml.architectures import RegionRouter, build_model  # noqa: E402
 from app.ml.grading import BODY_REGIONS, SCALES  # noqa: E402
 from ml.dataset import RadiographDataset  # noqa: E402
-from ml.train import CHECKPOINT_NAME, balanced_accuracy, confusion_matrix  # noqa: E402
+from ml.train import CHECKPOINT_NAME, balanced_accuracy, class_codes_for, confusion_matrix  # noqa: E402
 
 
 def per_class_report(y_true: np.ndarray, y_pred: np.ndarray, codes: list[str]) -> str:
@@ -42,17 +42,17 @@ def per_class_report(y_true: np.ndarray, y_pred: np.ndarray, codes: list[str]) -
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate an OrthoScan AI checkpoint.")
-    parser.add_argument("--branch", required=True, choices=["spine", "knee", "router"])
+    parser.add_argument("--branch", required=True, choices=["spine", "knee", "spine_detect", "router"])
     parser.add_argument("--data", required=True, type=Path, help="Split directory (class subdirs)")
     parser.add_argument("--weights", type=Path, default=None)
     parser.add_argument("--batch-size", type=int, default=16)
-    parser.add_argument("--image-size", type=int, default=320)
+    parser.add_argument("--image-size", type=int, default=None, help="default: the size stored in the checkpoint")
     parser.add_argument("--device", default="auto")
     args = parser.parse_args()
 
     branch = args.branch
     is_router = branch == "router"
-    codes = list(BODY_REGIONS) if is_router else SCALES[branch].class_names
+    codes = class_codes_for(branch)
 
     path = args.weights or (BACKEND_ROOT / "weights" / CHECKPOINT_NAME[branch])
     if not path.exists():
@@ -67,12 +67,18 @@ def main() -> int:
     model = (
         RegionRouter(len(codes), pretrained=False)
         if is_router
-        else build_model(branch, backbone, len(codes), pretrained=False)
+        else build_model(
+            "spine" if checkpoint.get("with_angle_head", branch == "spine") else "knee",
+            backbone,
+            len(codes),
+            pretrained=False,
+        )
     )
     model.load_state_dict(checkpoint["state_dict"], strict=False)
     model.eval().to(device)
 
-    dataset = RadiographDataset(args.data, codes, image_size=args.image_size, train=False)
+    image_size = args.image_size or int(checkpoint.get("image_size") or 320)
+    dataset = RadiographDataset(args.data, codes, image_size=image_size, train=False)
     loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False)
 
     trues: list[int] = []

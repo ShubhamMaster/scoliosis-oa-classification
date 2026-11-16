@@ -13,6 +13,7 @@ from ..config import settings
 from ..database import get_session
 from ..ml.grading import BODY_REGIONS
 from ..ml.inference import analyse
+from ..ml.scope_gate import UnsupportedImageError
 from ..ml.preprocess import ImageDecodeError
 from ..models_db import ScanRecord
 
@@ -109,6 +110,10 @@ async def analyze_xray(
         )
     except ImageDecodeError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+    except UnsupportedImageError as exc:
+        # The input gate refused the image: no grade is produced and nothing is stored.
+        logger.info("Rejected %s: %s", file.filename, exc.reason)
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, exc.to_detail()) from exc
     except Exception as exc:  # noqa: BLE001
         logger.exception("Analysis failed for %s", file.filename)
         raise HTTPException(

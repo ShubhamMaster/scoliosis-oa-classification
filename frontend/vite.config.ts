@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 
@@ -29,7 +29,10 @@ function themePlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // VITE_API_PROXY (e.g. in .env.local) points the dev proxy at a backend on another port.
+  const apiTarget = loadEnv(mode, __dirname, '').VITE_API_PROXY || 'http://127.0.0.1:8000';
+  return {
   plugins: [themePlugin(), react()],
   resolve: {
     alias: {
@@ -42,7 +45,7 @@ export default defineConfig({
     proxy: {
       // Talk to FastAPI through the dev server so the browser sees one origin.
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: apiTarget,
         changeOrigin: true,
       },
     },
@@ -62,4 +65,5 @@ export default defineConfig({
       },
     },
   },
+};
 });

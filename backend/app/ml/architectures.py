@@ -20,7 +20,15 @@ import torch.nn as nn
 from torchvision import models
 
 
-SUPPORTED_BACKBONES = ("resnet50", "densenet121", "efficientnet_b0", "vgg16")
+SUPPORTED_BACKBONES = (
+    "resnet50",
+    "densenet121",
+    "efficientnet_b0",
+    "vgg16",
+    "convnext_tiny",
+    "convnext_small",
+    "efficientnet_v2_s",
+)
 
 
 @dataclass
@@ -67,6 +75,22 @@ def _build_backbone(name: str, pretrained: bool) -> BackboneBundle:
     if name == "efficientnet_b0":
         weights = models.EfficientNet_B0_Weights.IMAGENET1K_V1 if pretrained else None
         net = models.efficientnet_b0(weights=weights)
+        features = net.features
+        return BackboneBundle(features, 1280, features[-1])
+
+    if name in ("convnext_tiny", "convnext_small"):
+        if name == "convnext_tiny":
+            weights = models.ConvNeXt_Tiny_Weights.IMAGENET1K_V1 if pretrained else None
+            net = models.convnext_tiny(weights=weights)
+        else:
+            weights = models.ConvNeXt_Small_Weights.IMAGENET1K_V1 if pretrained else None
+            net = models.convnext_small(weights=weights)
+        features = net.features
+        return BackboneBundle(features, 768, features[-1])
+
+    if name == "efficientnet_v2_s":
+        weights = models.EfficientNet_V2_S_Weights.IMAGENET1K_V1 if pretrained else None
+        net = models.efficientnet_v2_s(weights=weights)
         features = net.features
         return BackboneBundle(features, 1280, features[-1])
 

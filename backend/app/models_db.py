@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, Index, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Float, Index, Integer, String, Text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .database import Base
@@ -17,9 +18,9 @@ def _utcnow() -> datetime:
 def as_utc_iso(value: datetime | None) -> str | None:
     """Serialise a timestamp with an explicit UTC offset.
 
-    SQLite has no native timezone type, so a value written as aware comes back
-    naive. Emitting it without an offset would make the browser read it as
-    local time and show a scan taken seconds ago as hours old.
+    PostgreSQL returns aware datetimes for `timestamptz`, but a naive value
+    (e.g. from a hand-written row) would be read by the browser as local time,
+    so a missing offset is normalised to UTC here.
     """
     if value is None:
         return None
@@ -65,7 +66,7 @@ class ScanRecord(Base):
     heatmap_image: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     notes: Mapped[str] = mapped_column(Text, default="")
-    report_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    report_json: Mapped[dict] = mapped_column(JSONB, default=dict)
 
     __table_args__ = (Index("ix_scan_region_created", "region", "created_at"),)
 

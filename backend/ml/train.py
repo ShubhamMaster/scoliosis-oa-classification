@@ -10,9 +10,17 @@ Spine branch with Cobb angle regression (needs `angles.csv` in each split):
 
     python ml/train.py --branch spine --data data/spine --epochs 40 --backbone resnet50
 
+Real-radiograph spine screening (normal / scoliosis / spondylolisthesis):
+
+    python ml/train.py --branch spine_detect --data data/spine_detect --backbone densenet121
+
 Body-region router:
 
     python ml/train.py --branch router --data data/router --epochs 10
+
+`--image-size` defaults to the size the published experiments used for each
+branch (knee 224, router 224, spine and spine_detect 320). GPU training for the
+paper was done with `backend/research/OrthoScan_Colab.ipynb`.
 
 The resulting checkpoint is written straight into `backend/weights/`, which is
 where the API loads from — restart the server and the branch reports
@@ -45,19 +53,20 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.ml.architectures import SUPPORTED_BACKBONES, RegionRouter, build_model  # noqa: E402
 from app.ml.grading import BODY_REGIONS, SCALES  # noqa: E402
+from app.ml.registry import CHECKPOINT_NAMES  # noqa: E402
 from ml.dataset import RadiographDataset  # noqa: E402
 
-DEFAULT_BACKBONE = {"spine": "resnet50", "knee": "densenet121"}
-CHECKPOINT_NAME = {
-    "spine": "spine_scoliosis.pt",
-    "knee": "knee_osteoarthritis.pt",
-    "router": "region_router.pt",
-}
+DEFAULT_BACKBONE = {"spine": "resnet50", "knee": "densenet121", "spine_detect": "densenet121"}
+DEFAULT_IMAGE_SIZE = {"spine": 320, "knee": 224, "spine_detect": 320, "router": 224}
+CHECKPOINT_NAME = CHECKPOINT_NAMES
+SPINE_DETECT_CLASSES = ["normal", "scoliosis", "spondylolisthesis"]
 
 
 def class_codes_for(branch: str) -> list[str]:
     if branch == "router":
         return list(BODY_REGIONS)
+    if branch == "spine_detect":
+        return list(SPINE_DETECT_CLASSES)
     return SCALES[branch].class_names
 
 
@@ -149,7 +158,7 @@ def run_epoch(model, loader, device, optimiser, criterion, *, is_router: bool, a
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Train an OrthoScan AI branch.")
-    parser.add_argument("--branch", required=True, choices=["spine", "knee", "router"])
+    parser.add_argument("--branch", required=True, choices=["spine", "knee", "spine_detect", "router"])
     parser.add_argument("--data", required=True, type=Path, help="Directory containing train/ and val/")
     parser.add_argument("--backbone", default=None, choices=list(SUPPORTED_BACKBONES))
     parser.add_argument("--epochs", type=int, default=30)
@@ -158,7 +167,7 @@ def main() -> int:
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--head-lr", type=float, default=1e-3)
     parser.add_argument("--weight-decay", type=float, default=1e-4)
-    parser.add_argument("--image-size", type=int, default=320)
+    parser.add_argument("--image-size", type=int, default=None, help="default: per-branch (knee/router 224, spine 320)")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--angle-weight", type=float, default=0.02)
     parser.add_argument("--label-smoothing", type=float, default=0.05)
@@ -168,6 +177,8 @@ def main() -> int:
     args = parser.parse_args()
 
     branch = args.branch
+    if args.image_size is None:
+        args.image_size = DEFAULT_IMAGE_SIZE[branch]
     is_router = branch == "router"
     codes = class_codes_for(branch)
     backbone = args.backbone or DEFAULT_BACKBONE.get(branch, "resnet50")
@@ -213,7 +224,10 @@ def main() -> int:
         head_params = list(model.classifier.parameters())
         trunk_params = list(model.features.parameters())
     else:
-        model = build_model(branch, backbone, len(codes), pretrained=True).to(device)
+        # Only the Cobb branch carries the angle head; spine_detect is a plain classifier.
+        model = build_model(
+            "spine" if branch == "spine" else "knee", backbone, len(codes), pretrained=True
+        ).to(device)
         head_params = list(model.classifier.parameters())
         if model.angle_head is not None:
             head_params += list(model.angle_head.parameters())
@@ -309,6 +323,7 @@ def main() -> int:
             "metrics": {k: v for k, v in best_metrics.items()},
             "trained_at": datetime.now(timezone.utc).isoformat(),
             "image_size": args.image_size,
+            "with_angle_head": branch == "spine",
             "dataset": {
                 "path": str(args.data),
                 "train_images": len(train_set),

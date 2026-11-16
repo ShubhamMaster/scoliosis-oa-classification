@@ -161,25 +161,46 @@
 }
 
 .viewer__frame {
-  position: relative;
-  overflow: hidden;
   background-color: var(--color-common-image-mat);
   min-height: var(--ui-viewer-min-height);
   display: grid;
   place-items: center;
+  padding: var(--space-3);
+}
+
+/*
+ * The stage is a window onto the square working image, shaped like the
+ * radiograph itself (`--viewer-aspect` = content width / height). It is as wide
+ * as the frame allows, but never taller than `--ui-viewer-max-height`.
+ */
+.viewer__stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--viewer-aspect, 1);
+  width: min(100%, calc(var(--ui-viewer-max-height) * var(--viewer-aspect, 1)));
+  border-radius: var(--radius-sm);
   touch-action: pan-y;
 }
 
-.viewer__frame--compare {
+.viewer__stage--compare {
   cursor: ew-resize;
 }
 
+/*
+ * The canvas IS the square working image. Images and the annotation layer both
+ * fill it exactly, so normalised marking coordinates land on the anatomy at any
+ * size. Its offset/scale (set inline) bring the radiograph into the stage.
+ */
+.viewer__canvas {
+  position: absolute;
+}
+
 .viewer__image {
-  grid-area: 1 / 1;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  max-height: min(70vh, 40rem);
-  object-fit: contain;
+  object-fit: fill;
   user-select: none;
   -webkit-user-drag: none;
 }
@@ -190,29 +211,40 @@
 
 /* The wipe: clip the heat map to everything left of the divider. */
 .viewer__image--clipped {
-  clip-path: inset(0 calc(100% - var(--split, 55%)) 0 0);
+  clip-path: inset(0 var(--clip-right, 45%) 0 0);
 }
 
 .viewer__annotations {
-  grid-area: 1 / 1;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
 
+/* Spinal column found by the column network: a soft band with a crisp outline. */
+.viewer__column {
+  fill: color-mix(in srgb, var(--color-accent-300) 16%, transparent);
+  stroke: var(--color-accent-300);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+  opacity: 0.95;
+  animation: fade-in var(--motion-duration-slow) var(--motion-easing-entrance) both;
+}
+
 .viewer__midline {
   fill: none;
-  stroke: var(--color-accent-300);
+  stroke: var(--color-accent-200);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-dasharray: 3 4;
-  opacity: 0.9;
+  opacity: 0.95;
   filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.55));
 }
 
 .viewer__roi {
   fill: none;
-  stroke: var(--color-accent-300);
+  stroke: var(--color-severity-mild-400);
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
   opacity: 0.85;
@@ -220,25 +252,31 @@
   animation-delay: calc(var(--i, 0) * var(--motion-stagger));
 }
 
+/* Zero-size anchor exactly on the apex; the dot is centred on it, the label sits beside it. */
 .viewer__apex {
   position: absolute;
-  transform: translate(-50%, -50%);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
+  width: 0;
+  height: 0;
   pointer-events: none;
 }
 
 .viewer__apex-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
   width: var(--space-2-5);
   height: var(--space-2-5);
   border-radius: var(--radius-full);
   background-color: var(--color-accent-300);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent-300) 30%, transparent);
-  animation: pop-in var(--motion-duration-slow) var(--motion-easing-spring) both;
 }
 
 .viewer__apex-label {
+  position: absolute;
+  left: var(--space-3);
+  top: 0;
+  transform: translateY(-50%);
   padding: var(--space-0-5) var(--space-1-5);
   border-radius: var(--radius-sm);
   background-color: color-mix(in srgb, var(--color-common-image-mat) 78%, transparent);
@@ -246,6 +284,12 @@
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
+}
+
+/* Apex on the right half: put the label on the left so it stays inside the image. */
+.viewer__apex--left .viewer__apex-label {
+  left: auto;
+  right: var(--space-3);
 }
 
 .viewer__handle {
@@ -295,6 +339,239 @@
   padding: var(--space-3) var(--space-4);
   border-top: var(--border-thin) solid var(--border-subtle);
   background-color: var(--bg-surface);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Report layout                                                              */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * The report lays itself out from its OWN width (container query), not the
+ * viewport: it is used both in the narrow Analyze result panel and full-width
+ * on the report page, and must pick one or two columns correctly in each.
+ */
+.report {
+  container-type: inline-size;
+  container-name: report;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.report__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.report__visual,
+.report__details {
+  min-width: 0;
+}
+
+.report__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.report__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--layout-grid-min-md), 100%), 1fr));
+  gap: var(--space-5);
+}
+
+/* Room for the radiograph beside the findings: keep it in view while reading. */
+@container report (min-width: 58rem) {
+  .report__body {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+
+  .report__visual {
+    position: sticky;
+    top: calc(var(--layout-header-height) + var(--space-4));
+  }
+}
+
+/* Headline numbers under the verdict: two per row on a phone, one row when wide. */
+.key-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.key-figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
+  min-width: 0;
+}
+
+.key-figure dt {
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.key-figure dd {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.key-figure__hint {
+  font-size: var(--font-size-2xs);
+  color: var(--text-tertiary);
+}
+
+/* Crop tool: pick one radiograph out of a larger picture. */
+.crop__frame {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background-color: var(--color-common-image-mat);
+}
+
+.crop__stage {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  line-height: 0;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.crop__image {
+  display: block;
+  max-width: 100%;
+  max-height: var(--ui-viewer-max-height);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* The huge spread shadow darkens everything outside the selection. */
+.crop__box {
+  position: absolute;
+  border: var(--border-thick) solid var(--color-accent-300);
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.58);
+  cursor: move;
+}
+
+.crop__handle {
+  position: absolute;
+  width: var(--space-5);
+  height: var(--space-5);
+  border-radius: var(--radius-full);
+  background-color: var(--color-common-white);
+  border: var(--border-thick) solid var(--color-accent-300);
+}
+
+.crop__handle--nw { left: 0; top: 0; transform: translate(-50%, -50%); cursor: nwse-resize; }
+.crop__handle--ne { right: 0; top: 0; transform: translate(50%, -50%); cursor: nesw-resize; }
+.crop__handle--sw { left: 0; bottom: 0; transform: translate(-50%, 50%); cursor: nesw-resize; }
+.crop__handle--se { right: 0; bottom: 0; transform: translate(50%, 50%); cursor: nwse-resize; }
+
+.crop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.alert__action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Plain-language card: the patient-facing explanation. */
+.plain__points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.plain__point dt {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.plain__point dd {
+  margin: var(--space-0-5) 0 0;
+  font-size: var(--font-size-md);
+  line-height: var(--font-leading-relaxed);
+  color: var(--text-secondary);
+}
+
+.plain__next {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-brand-subtle);
+  color: var(--text-brand);
+}
+
+.plain__next p {
+  margin: var(--space-0-5) 0 0;
+  color: var(--text-primary);
+  line-height: var(--font-leading-relaxed);
+}
+
+.plain .disclaimer {
+  margin-top: var(--space-3);
+}
+
+/* Report page header: title block and actions wrap under each other on a phone. */
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.report-head__title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media print {
+  .report__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report__visual {
+    position: static;
+  }
+
+  .report .card,
+  .report .card-flush {
+    break-inside: avoid;
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -919,7 +1196,14 @@
   grid-area: stats;
 }
 
-.history-row > .btn {
+.history-row__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.history-row > .btn,
+.history-row__actions {
   grid-area: del;
 }
 
