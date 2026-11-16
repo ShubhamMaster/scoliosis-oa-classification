@@ -15,7 +15,6 @@ backend/weights/*.pt
 backend/weights/*.pth
 backend/weights/knee_ensemble/
 backend/weights/*_history.json
-backend/.env
 backend/data/
 backend/research/data/
 backend/research/results/
