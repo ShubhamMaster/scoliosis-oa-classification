@@ -1,0 +1,36 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "orthoscan-backend",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "uvicorn",
+        "app.main:app",
+        "--port",
+        "8010",
+        "--app-dir",
+        "E:/Final Year Projects/Khushi Poddar/scoliosis-oa-classification/backend"
+      ],
+      "port": 8010
+    },
+    {
+      "name": "orthoscan-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--prefix",
+        "E:/Final Year Projects/Khushi Poddar/scoliosis-oa-classification/frontend",
+        "--",
+        "--mode",
+        "verify",
+        "--port",
+        "5180",
+        "--strictPort"
+      ],
+      "port": 5180
+    }
+  ]
+}
