@@ -1,7 +1,7 @@
 # OrthoScan AI — Project Stage-II Report
 
 - `OrthoScan_Stage-II_Report.pdf` is the compiled report (122 pages). It uses the same college format as the Stage-I
-  report (PVGCOE & SSDIOM, Nashik).
+  report (PVGCOET, Nashik).
 - `OrthoScan_Stage-II_Report.docx` is the same report as an editable Word document (100 pages in Word). After any
   edit, right-click the INDEX and choose *Update Field* → *Update entire table*.
 - `OrthoScan_Stage-II_Report_latex_source.zip` is the complete LaTeX source. Build it with `bash build.sh`, or upload

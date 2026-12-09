@@ -3,8 +3,7 @@
 Project: **OrthoScan AI — Automatic X-Ray Based Early Detection and Classification of Scoliosis and Knee Osteoarthritis**
 Team: Khushikumari Parmanand Poddar, Rohan Laxman Shinde, Vishakha Sanjay Kamble, Yash Jayant Sonar
 Guides: Prof. Pradeep Patil (project guide, PVGCOE & SSDIOM) · Shubham Bhausaheb Dighe (technical guide, Civora Nexus)
-Department of Information Technology, Pune Vidyarthi Griha's College of Engineering and Shrikrushna S. Dhamankar
-Institute of Management, Nashik (this is the department printed in the Stage-I report, Stage-II report and log book; the
+Department of Information Technology, Pune Vidyarthi Griha's College of Engineering and Technology, Nashik (this is the department printed in the Stage-I report, Stage-II report and log book; the
 research paper in `1_Research_Paper/` is already published elsewhere and was left unchanged on purpose)
 
 ```
@@ -95,6 +94,15 @@ certificate page. **The yellow entries are drafts**: only some weeks are backed 
 (a git commit, a dated work log, file dates); the other weeks were filled from the project plan. Correct each yellow
 entry to what the team really did, remove the highlight and the note on page 2, then get the guide's signatures.
 PRNs, HoD name, remarks and signatures are left blank for handwriting.
+
+## 5. Reference papers (`Reference_Papers/`)
+
+The open-access PDFs of the papers cited in the research paper: 22 PDFs, grouped as `1_Base_Papers/`,
+`2_Important_Related_Papers/` and `3_Other_References/`, with `README.md` listing every cited paper, its DOI and
+the file name. 11 cited papers are not included (paywalled, or the site blocks automatic download); the index gives
+their DOI links. The synopsis's own "base paper" ("Deep Learning Based Knee Osteoarthritis Severity Grading from
+Radiographs", IEEE Conference 2024) has no authors or DOI and could not be identified; the index explains which
+verified papers stand in for it.
 
 ## Where everything comes from
 The full research record is in `E:\Reaserch_Paper_work\Scoliosis_KneeOA_Xray_Classification`:

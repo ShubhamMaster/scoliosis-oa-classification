@@ -2,7 +2,7 @@
 
 - `OrthoScan_Stage-I_Report.pdf` — the compiled report (83 pages), in the format of the college Stage-I template
   (`template_original/stage1_template.tex`, `Report-Stage-I.pdf`) of Pune Vidyarthi Griha's College of Engineering
-  and Shrikrushna S. Dhamankar Institute of Management (PVGCOE & SSDIOM), Nashik, with the college logo.
+  and Technology (PVGCOET), Nashik, with the college logo.
 - `OrthoScan_Stage-I_Report.docx` — the same report as an editable Word document (71 pages in Word).
 - `OrthoScan_Stage-I_Report_latex_source.zip` — LaTeX source as a single file (`OrthoScan_Stage-I_Report.tex`) with
   `references.bib` and `assets/`; build with `pdflatex`, `bibtex`, `pdflatex` twice. The modular sources (one file per
