@@ -70,6 +70,31 @@ export function CalibrationBanner({ calibrated }: { calibrated: boolean }) {
   );
 }
 
+/**
+ * Shown while the backend cannot be reached. It is non-blocking: the rest of
+ * the interface stays usable, only the analysis action is held back.
+ */
+export function ServerBanner({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+  return (
+    <div className="container" style={{ paddingTop: 'var(--space-4)' }}>
+      <div className="alert alert-warning animate-fade" role="status">
+        <Icon name="warning" className="alert-icon" />
+        <div className="stack-sm" style={{ flex: 1, minWidth: 0 }}>
+          <strong>Analysis server is not reachable right now</strong>
+          <div>
+            You can still browse the application, but scans cannot be analysed until the server
+            responds. Please try again later.
+          </div>
+        </div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onRetry} disabled={retrying}>
+          <Icon name="refresh" size="sm" className={retrying ? 'animate-spin' : ''} />
+          {retrying ? 'Checking…' : 'Retry'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Toast                                                                      */
 /* -------------------------------------------------------------------------- */

@@ -32,7 +32,9 @@ const REGION_CHOICES: Array<{ value: RegionChoice; label: string }> = [
 ];
 
 export function AnalyzePage() {
-  const { config, scaleFor, notify } = useApp();
+  const { config, scaleFor, notify, online, loading: serverChecking } = useApp();
+  // Only block once a check has actually failed; while one is in flight the button stays usable.
+  const serverDown = !online && !serverChecking;
   const navigate = useNavigate();
 
   const [file, setFile] = useState<File | null>(null);
@@ -85,7 +87,7 @@ export function AnalyzePage() {
 
   const runAnalysis = async (override?: File) => {
     const target = override ?? file;
-    if (!target || busy) return;
+    if (!target || busy || serverDown) return;
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -230,7 +232,7 @@ export function AnalyzePage() {
             type="button"
             className="btn btn-primary btn-lg"
             onClick={() => void runAnalysis()}
-            disabled={!file || busy}
+            disabled={!file || busy || serverDown}
           >
             {busy ? (
               <>
@@ -244,6 +246,13 @@ export function AnalyzePage() {
               </>
             )}
           </button>
+
+          {serverDown && (
+            <p className="field-hint">
+              Analysis is paused because the server is not reachable. Your file stays selected —
+              use Retry above once it is back.
+            </p>
+          )}
 
           <ScanProgress active={busy} />
 

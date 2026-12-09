@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import './index.css';
 import { AppProvider } from './app/AppContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Layout } from './app/Layout';
 import { DashboardPage } from './pages/Dashboard';
 
@@ -53,6 +54,7 @@ function NotFound() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <ErrorBoundary>
     <BrowserRouter>
       <AppProvider>
         <Routes>
@@ -95,5 +97,6 @@ createRoot(document.getElementById('root')!).render(
         </Routes>
       </AppProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   </StrictMode>,
 );

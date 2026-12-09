@@ -38,7 +38,7 @@ const CAPABILITIES = [
 ];
 
 export function DashboardPage() {
-  const { models, calibrated, online } = useApp();
+  const { models, calibrated } = useApp();
   const [stats, setStats] = useState<ScanStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
 
@@ -46,7 +46,7 @@ export function DashboardPage() {
     let cancelled = false;
     getScanStats()
       .then((data) => {
-        if (!cancelled) setStats(data);
+        if (!cancelled && Array.isArray(data?.latest)) setStats(data);
       })
       .catch(() => {
         /* history is optional — the dashboard still works without it */
@@ -234,18 +234,6 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {!online && (
-        <section className="page__section">
-          <div className="alert alert-danger">
-            <Icon name="alert" className="alert-icon" />
-            <span>
-              The analysis backend is not reachable. Start it with{' '}
-              <code>uvicorn app.main:app --port 8000</code> from the <code>backend/</code>{' '}
-              directory.
-            </span>
-          </div>
-        </section>
-      )}
     </div>
   );
 }

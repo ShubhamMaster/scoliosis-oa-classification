@@ -6,8 +6,9 @@
  * hamburger menu hiding them.
  */
 
-import { NavLink, Outlet } from 'react-router-dom';
-import { CalibrationBanner, ToastStack } from '../components/Feedback';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { CalibrationBanner, ServerBanner, ToastStack } from '../components/Feedback';
 import { Icon, type IconName } from '../components/Icon';
 import { useApp } from './AppContext';
 
@@ -26,7 +27,8 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export function Layout() {
-  const { config, models, calibrated, online, toasts, dismissToast } = useApp();
+  const { config, models, calibrated, online, loading, refresh, toasts, dismissToast } = useApp();
+  const { pathname } = useLocation();
 
   return (
     <>
@@ -78,10 +80,16 @@ export function Layout() {
         </div>
       </header>
 
-      <CalibrationBanner calibrated={calibrated} />
+      {/* With no backend there are no model weights to report on, so only warn when online. */}
+      <CalibrationBanner calibrated={calibrated || !online} />
+      {!online && !(loading && !config) && (
+        <ServerBanner retrying={loading} onRetry={() => void refresh()} />
+      )}
 
       <main id="main" className="app-main">
-        <Outlet />
+        <ErrorBoundary inline resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <footer className="app-footer no-print">

@@ -35,7 +35,18 @@ export async function cropFile(file: File, box: ContentBox, suffix = 'crop'): Pr
   return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-${suffix}.png`, { type: 'image/png' });
 }
 
-const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? '/api';
+/** An unset or blank `VITE_API_BASE` falls back to the same-origin `/api`. */
+const BASE = (((import.meta.env.VITE_API_BASE as string | undefined) ?? '').trim() || '/api').replace(
+  /\/+$/,
+  '',
+);
+
+/** How long a metadata request may take before the server counts as unreachable. */
+const REQUEST_TIMEOUT_MS = 10_000;
+/** Analysis can include a cold model load, so it gets far longer. */
+const ANALYZE_TIMEOUT_MS = 120_000;
+
+const UNREACHABLE_MESSAGE = 'Could not reach the analysis server.';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -93,26 +104,56 @@ async function readErrorBody(response: Response): Promise<string | ErrorInfo> {
   return `Request failed with status ${response.status}.`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${BASE}${path}`, init);
-  } catch (error) {
-    if ((error as Error)?.name === 'AbortError') throw error;
-    throw new ApiError(
-      'Could not reach the analysis server. Is the backend running on port 8000?',
-      0,
-    );
-  }
+/** True when the failure means "no usable backend" rather than a rejected request. */
+export const isServerDown = (error: unknown): boolean =>
+  error instanceof ApiError && (error.status === 0 || error.status >= 500);
 
-  if (!response.ok) {
-    const { message, code, title, suggestions } = await readError(response);
-    const error = new ApiError(message, response.status, code, title ?? null);
-    error.suggestions = suggestions ?? [];
-    throw error;
+async function request<T>(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = REQUEST_TIMEOUT_MS,
+): Promise<T> {
+  // Combine the caller's abort signal with a timeout, so a hung server cannot
+  // leave the UI waiting forever.
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const outer = init?.signal;
+  const forwardAbort = () => controller.abort();
+  if (outer?.aborted) controller.abort();
+  else outer?.addEventListener('abort', forwardAbort);
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`${BASE}${path}`, { ...init, signal: controller.signal });
+    } catch (error) {
+      if ((error as Error)?.name === 'AbortError' && !timedOut) throw error;
+      throw new ApiError(UNREACHABLE_MESSAGE, 0);
+    }
+
+    if (!response.ok) {
+      const { message, code, title, suggestions } = await readError(response);
+      // A 5xx from a gateway (502/503/504) has no useful body; say what it means.
+      const text = response.status >= 502 && code === null ? UNREACHABLE_MESSAGE : message;
+      const error = new ApiError(text, response.status, code, title ?? null);
+      error.suggestions = suggestions ?? [];
+      throw error;
+    }
+    if (response.status === 204) return undefined as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      // A static host with no backend behind `/api` answers 200 with index.html.
+      throw new ApiError(UNREACHABLE_MESSAGE, 0);
+    }
+  } finally {
+    window.clearTimeout(timer);
+    outer?.removeEventListener('abort', forwardAbort);
   }
-  if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -136,11 +177,11 @@ export async function analyze(file: File, options: AnalyzeOptions = {}): Promise
   form.append('explain', String(options.explain ?? true));
   form.append('save', String(options.save ?? true));
 
-  return request<ScanReport>('/analyze', {
-    method: 'POST',
-    body: form,
-    signal: options.signal,
-  });
+  return request<ScanReport>(
+    '/analyze',
+    { method: 'POST', body: form, signal: options.signal },
+    ANALYZE_TIMEOUT_MS,
+  );
 }
 
 /* -------------------------------------------------------------------------- */

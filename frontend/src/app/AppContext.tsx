@@ -57,11 +57,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
         getScales(),
         getModels(),
       ]);
+      // A host with no backend can still answer 200 with something that is not
+      // our API; refuse it here instead of letting pages crash on missing fields.
+      if (
+        !Array.isArray(configData?.accepted_mime_types) ||
+        !Array.isArray(scalesData?.scales) ||
+        typeof modelsData !== 'object' ||
+        modelsData === null
+      ) {
+        throw new Error('The analysis server returned an unexpected response.');
+      }
       setConfig(configData);
       setScales(scalesData);
       setModels(modelsData);
       setError(null);
     } catch (caught) {
+      setConfig(null);
       setError(caught instanceof Error ? caught.message : 'Failed to reach the backend.');
     } finally {
       setLoading(false);
