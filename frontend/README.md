@@ -113,7 +113,10 @@ src/
 
 ## Configuration
 
-`VITE_API_BASE` overrides the API origin (default `/api`, proxied to port 8000 in dev).
+`VITE_API_BASE` overrides the API origin (default `/api`, proxied to port 8000 in dev). An unset or
+blank value falls back to `/api`. If the backend is missing or unreachable the interface still
+loads, shows an "Analysis server is not reachable" banner with a Retry button, and only the
+analyse action is disabled.
 
 No clinical constant is hard-coded here — grade labels, angle ranges, tones and thresholds all
 come from `GET /api/meta/scales` and `GET /api/meta/config`.
