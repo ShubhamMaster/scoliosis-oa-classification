@@ -3,8 +3,9 @@
 Project: **OrthoScan AI — Automatic X-Ray Based Early Detection and Classification of Scoliosis and Knee Osteoarthritis**
 Team: Khushikumari Parmanand Poddar, Rohan Laxman Shinde, Vishakha Sanjay Kamble, Yash Jayant Sonar
 Guides: Prof. Pradeep Patil (project guide, PVGCOE & SSDIOM) · Shubham Bhausaheb Dighe (technical guide, Civora Nexus)
-Department of Computer Engineering, Pune Vidyarthi Griha's College of Engineering and Shrikrushna S. Dhamankar
-Institute of Management, Nashik
+Department of Information Technology, Pune Vidyarthi Griha's College of Engineering and Shrikrushna S. Dhamankar
+Institute of Management, Nashik (this is the department printed in the Stage-I report, Stage-II report and log book; the
+research paper in `1_Research_Paper/` is already published elsewhere and was left unchanged on purpose)
 
 ```
 FINAL_PAPER/
