@@ -26,10 +26,14 @@ FINAL_PAPER/
 │   ├── OrthoScan_Stage-II_Report.docx           ← editable Word version (100 pages in Word)
 │   ├── OrthoScan_Stage-II_Report_latex_source.zip
 │   └── README_details.md                        ← what is new compared with Stage I
-└── 4_Project_Log_Book/
-    ├── OrthoScan_Project_Log_Book.docx          ← weekly log, 3 Aug – 10 Dec 2026 (19 weeks)
-    ├── OrthoScan_Project_Log_Book.pdf
-    └── README_details.md                        ← READ FIRST: yellow entries are drafts to correct
+├── 4_Project_Log_Book/
+│   ├── OrthoScan_Project_Log_Book.docx          ← weekly log, 3 Aug – 10 Dec 2026 (19 weeks)
+│   ├── OrthoScan_Project_Log_Book.pdf
+│   └── README_details.md                        ← READ FIRST: yellow entries are drafts to correct
+├── 5_Project_Presentation/
+│   ├── OrthoScan_Phase-I_Presentation.pptx      ← 31 slides in the college Phase-I template (editable)
+│   └── OrthoScan_Phase-I_Presentation.pdf       ← same slides, for printing
+└── Reference_Papers/                            ← downloaded reference papers + Reference_Papers_List.pdf (names only, print this)
 ```
 
 ## 1. Research paper
@@ -103,6 +107,16 @@ the file name. 11 cited papers are not included (paywalled, or the site blocks a
 their DOI links. The synopsis's own "base paper" ("Deep Learning Based Knee Osteoarthritis Severity Grading from
 Radiographs", IEEE Conference 2024) has no authors or DOI and could not be identified; the index explains which
 verified papers stand in for it.
+
+## 6. Project presentation (`5_Project_Presentation/`)
+The Project Phase-I presentation, built in the college's own Phase-I template (same header bars, footer and slide
+numbers, Times New Roman text) and following its order: introduction, problem statement, objectives, literature survey,
+proposed system, system design (block diagram, architecture and DFD 0/1), modules, ER diagram, UML diagrams, tools and technologies,
+test cases and results, project plan, conclusion, future scope, references, questions. All numbers and diagrams come from the Stage-I
+report and the research paper; speaker notes are in the .pptx. Fill in each student's **PRN** on slide 1 (left as
+`____________`). The college name is the one used in the reports (Pune Vidyarthi Griha's College of Engineering and
+Technology, Nashik) and the academic year is 2026 - 27; both are one-line edits on slide 1 if the college wants the
+template's original wording. For a 15-minute slot, skip slides 3, 8, 12, 14, 16, 19, 20 and 25.
 
 ## Where everything comes from
 The full research record is in `E:\Reaserch_Paper_work\Scoliosis_KneeOA_Xray_Classification`:
